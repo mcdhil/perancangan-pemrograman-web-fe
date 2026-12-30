@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import AuthRequiredModal from '../components/AuthRequiredModal';
@@ -6,6 +6,9 @@ import JobDetailModal from '../components/JobDetailModal';
 import JobApplyModal from '../components/JobApplyModal';
 import ViewApplicationModal from '../components/ViewApplicationModal';
 import { ALL_JOBS } from '../data/jobsList';
+import { filterJobs } from '../utils/jobFilters';
+import { validateResumeFile } from '../utils/validation';
+import { useDebounce } from '../hooks/useDebounce';
 
 export default function Jobs() {
   const navigate = useNavigate();
@@ -19,6 +22,7 @@ export default function Jobs() {
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [locationFilter, setLocationFilter] = useState(initialLocation);
   const [typeFilter, setTypeFilter] = useState('');
+  const debouncedSearch = useDebounce(search, 250);
 
   // Tab Aktif: 'all' (Semua Lowongan) | 'saved' (Lowongan Tersimpan) | 'applied' (Riwayat Lamaran)
   const [activeTab, setActiveTab] = useState(
@@ -80,53 +84,29 @@ export default function Jobs() {
 
   const allJobs = ALL_JOBS;
 
-  const matchesProvinceOrCity = (jobLocation = '', filterProvince = '') => {
-    if (!filterProvince) return true;
-    const loc = (jobLocation || '').toLowerCase();
-    const prov = filterProvince.toLowerCase();
+  const filteredJobs = useMemo(
+    () =>
+      filterJobs(allJobs, {
+        searchQuery: debouncedSearch,
+        category: categoryFilter,
+        location: locationFilter,
+        type: typeFilter,
+        savedJobIds,
+        onlySaved: activeTab === 'saved',
+      }),
+    [allJobs, debouncedSearch, categoryFilter, locationFilter, typeFilter, savedJobIds, activeTab]
+  );
 
-    if (prov === 'remote') {
-      return loc.includes('remote') || loc.includes('jarak jauh') || loc.includes('wfa');
-    }
-
-    const provinceMap = {
-      jakarta: ['jakarta', 'dki', 'scbd', 'senayan', 'thamrin', 'kuningan', 'sudirman'],
-      'jawa barat': ['jawa barat', 'jabar', 'bandung', 'bekasi', 'bogor', 'depok', 'cimahi', 'cikarang', 'karawang'],
-      'jawa tengah': ['jawa tengah', 'jateng', 'semarang', 'solo', 'surakarta', 'yogyakarta', 'jogja'],
-      'jawa timur': ['jawa timur', 'jatim', 'surabaya', 'malang', 'sidoarjo', 'gresik'],
-      'sulawesi selatan': ['sulawesi selatan', 'sulsel', 'makassar', 'gowa', 'maros'],
-      bali: ['bali', 'denpasar', 'badung', 'kuta', 'ubud'],
-    };
-
-    const keywords = provinceMap[prov] || [prov];
-    return keywords.some((kw) => loc.includes(kw));
-  };
-
-  const filteredJobs = allJobs.filter((job) => {
-    if (activeTab === 'saved' && !savedJobIds.includes(job.id)) {
-      return false;
-    }
-
-    const matchesSearch =
-      job.title.toLowerCase().includes(search.toLowerCase()) ||
-      job.company.toLowerCase().includes(search.toLowerCase());
-
-    const matchesCategory = !categoryFilter || job.categoryKey === categoryFilter || job.categoryLabel.toLowerCase().includes(categoryFilter.toLowerCase());
-    const matchesLocation = matchesProvinceOrCity(job.location, locationFilter);
-    const matchesType = !typeFilter || job.type === typeFilter;
-
-    return matchesSearch && matchesCategory && matchesLocation && matchesType;
-  });
-
-  const filteredAppliedJobs = appliedJobs.filter((app) => {
-    if (!search.trim()) return true;
-    const q = search.toLowerCase().trim();
-    return (
-      app.title?.toLowerCase().includes(q) ||
-      app.company?.toLowerCase().includes(q) ||
-      app.status?.toLowerCase().includes(q)
+  const filteredAppliedJobs = useMemo(() => {
+    if (!debouncedSearch.trim()) return appliedJobs;
+    const q = debouncedSearch.toLowerCase().trim();
+    return appliedJobs.filter(
+      (app) =>
+        app.title?.toLowerCase().includes(q) ||
+        app.company?.toLowerCase().includes(q) ||
+        app.status?.toLowerCase().includes(q)
     );
-  });
+  }, [appliedJobs, debouncedSearch]);
 
   const openJobDetail = (job) => {
     setSelectedJobDetail(job);
@@ -227,15 +207,14 @@ export default function Jobs() {
 
   const handleResumeUpload = (e) => {
     const file = e.target.files && e.target.files[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        alert('Ukuran berkas melebihi batas maksimal 5MB.');
-        return;
-      }
-      setUploadedResumeName(file.name);
-      setResumeOption('upload');
-      showToast(`Berkas resume "${file.name}" berhasil dipilih.`);
+    const validation = validateResumeFile(file);
+    if (!validation.valid) {
+      alert(validation.error);
+      return;
     }
+    setUploadedResumeName(file.name);
+    setResumeOption('upload');
+    showToast(`Berkas resume "${file.name}" berhasil dipilih.`);
   };
 
   const handleApplySubmit = (e) => {
@@ -372,6 +351,7 @@ export default function Jobs() {
 
             <div>
               <select
+                aria-label="Filter berdasarkan kategori"
                 disabled={activeTab === 'applied'}
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
@@ -388,6 +368,7 @@ export default function Jobs() {
 
             <div>
               <select
+                aria-label="Filter berdasarkan provinsi"
                 disabled={activeTab === 'applied'}
                 value={locationFilter}
                 onChange={(e) => setLocationFilter(e.target.value)}
@@ -406,6 +387,7 @@ export default function Jobs() {
 
             <div>
               <select
+                aria-label="Filter berdasarkan tipe kerja"
                 disabled={activeTab === 'applied'}
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
@@ -489,6 +471,10 @@ export default function Jobs() {
                               <img
                                 src={displayLogo}
                                 alt={app.company}
+                                width="40"
+                                height="40"
+                                loading="lazy"
+                                decoding="async"
                                 className="w-10 h-10 rounded-xl object-contain p-1.5 bg-slate-50 border border-slate-200 shrink-0"
                               />
                               <div>
@@ -622,6 +608,10 @@ export default function Jobs() {
                               <img
                                 src={job.logo}
                                 alt={job.company}
+                                width="40"
+                                height="40"
+                                loading="lazy"
+                                decoding="async"
                                 className="w-10 h-10 rounded-xl object-contain p-1.5 bg-slate-50 border border-slate-200 shrink-0"
                               />
                               <div>

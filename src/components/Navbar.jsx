@@ -29,6 +29,10 @@ export default function Navbar() {
             <img
               src="/assets/logo.png"
               alt="AYOKERJA! Logo"
+              width="25"
+              height="36"
+              decoding="async"
+              fetchPriority="high"
               className="h-9 w-auto object-contain transition-transform group-hover:scale-105"
             />
             <span className="text-2xl font-extrabold text-white tracking-wide">AYOKERJA!</span>

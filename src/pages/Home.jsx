@@ -1,7 +1,149 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import AuthRequiredModal from '../components/AuthRequiredModal';
+import { filterJobs } from '../utils/jobFilters';
+import { useDebounce } from '../hooks/useDebounce';
+
+const INITIAL_VISIBLE_JOBS = 6;
+
+const CATEGORY_PILLS = [
+  'Semua',
+  'AI & Software',
+  'Cloud & Infra',
+  'UI/UX Design',
+  'Operations & F&B',
+  'Telecommunication',
+];
+
+const HOME_JOB_CARDS = [
+  {
+    id: 1,
+    title: 'Senior Cloud & DevOps Engineer',
+    company: 'PT Google Indonesia',
+    logo: '/assets/company-google.png',
+    category: 'Cloud & Infra',
+    tags: [
+      { label: 'Cloud & DevOps', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
+      { label: 'Hybrid', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
+      { label: 'Rp 28 - 45 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
+    ],
+    desc: 'Mengembangkan arsitektur microservices Google Cloud, infrastruktur Kubernetes, dan optimasi query data berskala global.',
+    location: 'Jakarta Pusat',
+  },
+  {
+    id: 2,
+    title: 'Cloud Solutions Architect',
+    company: 'PT Amazon Web Services Indonesia',
+    logo: '/assets/company-amazon.png',
+    category: 'Cloud & Infra',
+    tags: [
+      { label: 'Cloud Infrastructure', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
+      { label: 'Full-time', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
+      { label: 'Rp 25 - 40 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
+    ],
+    desc: 'Merancang arsitektur AWS cloud multi-region yang berkinerja tinggi, aman, resilient, dan mengoptimalkan efisiensi sistem klien enterprise.',
+    location: 'Jakarta Selatan',
+  },
+  {
+    id: 3,
+    title: 'Senior UI/UX & Visual Designer',
+    company: 'PT Adobe Systems Indonesia',
+    logo: '/assets/company-adobe.png',
+    category: 'UI/UX Design',
+    tags: [
+      { label: 'UI/UX Design', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
+      { label: 'Remote', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
+      { label: 'Rp 18 - 26 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
+    ],
+    desc: 'Merancang antarmuka interaktif, prototyping pengalaman pengguna, dan standardisasi sistem desain produk berbasis ekosistem Adobe Creative Cloud.',
+    location: 'Bandung, Jawa Barat',
+  },
+  {
+    id: 4,
+    title: 'Restaurant Operations & QA Lead',
+    company: 'PT Sari Burger Indonesia',
+    logo: '/assets/company-burgerking.png',
+    category: 'Operations & F&B',
+    tags: [
+      { label: 'Operations & F&B', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
+      { label: 'Full-time', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
+      { label: 'Rp 12 - 18 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
+    ],
+    desc: 'Mengawasi manajemen jaringan operasional gerai restoran, standardisasi mutu F&B, efisiensi rantai pasok kuliner, dan audit kepuasan pelanggan.',
+    location: 'Surabaya, Jawa Timur',
+  },
+  {
+    id: 5,
+    title: 'Satellite & Network Engineer',
+    company: 'PT Starlink Services Indonesia',
+    logo: '/assets/company-spacex.png',
+    category: 'Telecommunication',
+    tags: [
+      { label: 'Telecommunication', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
+      { label: 'Full-time', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
+      { label: 'Rp 30 - 50 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
+    ],
+    desc: 'Mengelola infrastruktur gateway stasiun bumi, pemeliharaan konstelasi satelit orbit rendah (LEO), dan optimalisasi performa konektivitas broadband.',
+    location: 'Semarang, Jawa Tengah',
+  },
+  {
+    id: 6,
+    title: 'E-Commerce Growth & Ads Lead',
+    company: 'PT Amazon Services Indonesia',
+    logo: '/assets/company-amazon.png',
+    category: 'Cloud & Infra',
+    tags: [
+      { label: 'Digital Marketing', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
+      { label: 'Full-time', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
+      { label: 'Rp 15 - 22 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
+    ],
+    desc: 'Memimpin strategi kemitraan merchant marketplace, optimasi performa campaign iklan digital, analitik konversi data penjualan ritel e-commerce.',
+    location: 'Jakarta Barat',
+  },
+  {
+    id: 7,
+    title: 'Regional Supply Chain Lead',
+    company: 'PT Kalla Logistics Nusantara',
+    logo: '/assets/company-google.png',
+    category: 'Operations & F&B',
+    tags: [
+      { label: 'Supply Chain', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
+      { label: 'Full-time', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
+      { label: 'Rp 18 - 28 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
+    ],
+    desc: 'Mengawasi distribusi logistik regional kawasan timur Indonesia, efisiensi pergudangan, dan kemitraan rantai pasok niaga.',
+    location: 'Makassar, Sulawesi Selatan',
+  },
+  {
+    id: 8,
+    title: 'Creative Brand & Design Lead',
+    company: 'PT Bali Digital Media',
+    logo: '/assets/company-adobe.png',
+    category: 'UI/UX Design',
+    tags: [
+      { label: 'Creative Design', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
+      { label: 'Full-time', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
+      { label: 'Rp 16 - 24 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
+    ],
+    desc: 'Merancang identitas visual, materi kampanye kreatif destinasi pariwisata internasional, dan portofolio aset digital studio.',
+    location: 'Denpasar, Bali',
+  },
+  {
+    id: 9,
+    title: 'Senior Frontend React Engineer',
+    company: 'PT Global Solusi Digital',
+    logo: '/assets/company-google.png',
+    category: 'AI & Software',
+    tags: [
+      { label: 'Software Engineering', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
+      { label: 'Remote', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
+      { label: 'Rp 22 - 35 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
+    ],
+    desc: 'Membangun aplikasi single-page application berkinerja tinggi menggunakan React, Tailwind CSS, dan standardisasi clean architecture.',
+    location: 'Remote',
+  },
+];
 
 export default function Home() {
   const navigate = useNavigate();
@@ -9,6 +151,10 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('');
   const [activeCategoryPill, setActiveCategoryPill] = useState('Semua');
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_JOBS);
+
+  // Debouncing pencarian agar filtering tidak dieksekusi di setiap ketikan
+  const debouncedSearchQuery = useDebounce(searchQuery, 250);
 
   const [authModal, setAuthModal] = useState({
     isOpen: false,
@@ -19,19 +165,19 @@ export default function Home() {
     companyName: '',
   });
 
-  const handleSearchSubmit = (e) => {
+  const handleSearchSubmit = useCallback((e) => {
     e.preventDefault();
     const section = document.getElementById('lowongan-unggulan');
     if (section) {
       section.scrollIntoView({ behavior: 'smooth' });
     }
-  };
+  }, []);
 
-  const handleApply = (job) => {
+  const handleApply = useCallback((job) => {
     navigate(`/jobs?apply=${job.id}`);
-  };
+  }, [navigate]);
 
-  const handleSave = (job) => {
+  const handleSave = useCallback((job) => {
     if (!user || user.role !== 'pelamar') {
       setAuthModal({
         isOpen: true,
@@ -44,188 +190,32 @@ export default function Home() {
       return;
     }
     toggleSaveJob(job.id);
-  };
+  }, [user, toggleSaveJob]);
 
-  const jobCards = [
-    {
-      id: 1,
-      title: 'Senior Cloud & DevOps Engineer',
-      company: 'PT Google Indonesia',
-      logo: '/assets/company-google.png',
-      category: 'Cloud & Infra',
-      tags: [
-        { label: 'Cloud & DevOps', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
-        { label: 'Hybrid', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
-        { label: 'Rp 28 - 45 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
-      ],
-      desc: 'Mengembangkan arsitektur microservices Google Cloud, infrastruktur Kubernetes, dan optimasi query data berskala global.',
-      location: 'Jakarta Pusat',
-    },
-    {
-      id: 2,
-      title: 'Cloud Solutions Architect',
-      company: 'PT Amazon Web Services Indonesia',
-      logo: '/assets/company-amazon.png',
-      category: 'Cloud & Infra',
-      tags: [
-        { label: 'Cloud Infrastructure', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
-        { label: 'Full-time', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
-        { label: 'Rp 25 - 40 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
-      ],
-      desc: 'Merancang arsitektur AWS cloud multi-region yang berkinerja tinggi, aman, resilient, dan mengoptimalkan efisiensi sistem klien enterprise.',
-      location: 'Jakarta Selatan',
-    },
-    {
-      id: 3,
-      title: 'Senior UI/UX & Visual Designer',
-      company: 'PT Adobe Systems Indonesia',
-      logo: '/assets/company-adobe.png',
-      category: 'UI/UX Design',
-      tags: [
-        { label: 'UI/UX Design', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
-        { label: 'Remote', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
-        { label: 'Rp 18 - 26 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
-      ],
-      desc: 'Merancang antarmuka interaktif, prototyping pengalaman pengguna, dan standardisasi sistem desain produk berbasis ekosistem Adobe Creative Cloud.',
-      location: 'Bandung, Jawa Barat',
-    },
-    {
-      id: 4,
-      title: 'Restaurant Operations & QA Lead',
-      company: 'PT Sari Burger Indonesia',
-      logo: '/assets/company-burgerking.png',
-      category: 'Operations & F&B',
-      tags: [
-        { label: 'Operations & F&B', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
-        { label: 'Full-time', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
-        { label: 'Rp 12 - 18 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
-      ],
-      desc: 'Mengawasi manajemen jaringan operasional gerai restoran, standardisasi mutu F&B, efisiensi rantai pasok kuliner, dan audit kepuasan pelanggan.',
-      location: 'Surabaya, Jawa Timur',
-    },
-    {
-      id: 5,
-      title: 'Satellite & Network Engineer',
-      company: 'PT Starlink Services Indonesia',
-      logo: '/assets/company-spacex.png',
-      category: 'Telecommunication',
-      tags: [
-        { label: 'Telecommunication', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
-        { label: 'Full-time', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
-        { label: 'Rp 30 - 50 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
-      ],
-      desc: 'Mengelola infrastruktur gateway stasiun bumi, pemeliharaan konstelasi satelit orbit rendah (LEO), dan optimalisasi performa konektivitas broadband.',
-      location: 'Semarang, Jawa Tengah',
-    },
-    {
-      id: 6,
-      title: 'E-Commerce Growth & Ads Lead',
-      company: 'PT Amazon Services Indonesia',
-      logo: '/assets/company-amazon.png',
-      category: 'Cloud & Infra',
-      tags: [
-        { label: 'Digital Marketing', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
-        { label: 'Full-time', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
-        { label: 'Rp 15 - 22 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
-      ],
-      desc: 'Memimpin strategi kemitraan merchant marketplace, optimasi performa campaign iklan digital, analitik konversi data penjualan ritel e-commerce.',
-      location: 'Jakarta Barat',
-    },
-    {
-      id: 7,
-      title: 'Regional Supply Chain Lead',
-      company: 'PT Kalla Logistics Nusantara',
-      logo: '/assets/company-google.png',
-      category: 'Operations & F&B',
-      tags: [
-        { label: 'Supply Chain', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
-        { label: 'Full-time', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
-        { label: 'Rp 18 - 28 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
-      ],
-      desc: 'Mengawasi distribusi logistik regional kawasan timur Indonesia, efisiensi pergudangan, dan kemitraan rantai pasok niaga.',
-      location: 'Makassar, Sulawesi Selatan',
-    },
-    {
-      id: 8,
-      title: 'Creative Brand & Design Lead',
-      company: 'PT Bali Digital Media',
-      logo: '/assets/company-adobe.png',
-      category: 'UI/UX Design',
-      tags: [
-        { label: 'Creative Design', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
-        { label: 'Full-time', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
-        { label: 'Rp 16 - 24 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
-      ],
-      desc: 'Merancang identitas visual, materi kampanye kreatif destinasi pariwisata internasional, dan portofolio aset digital studio.',
-      location: 'Denpasar, Bali',
-    },
-    {
-      id: 9,
-      title: 'Senior Frontend React Engineer',
-      company: 'PT Global Solusi Digital',
-      logo: '/assets/company-google.png',
-      category: 'AI & Software',
-      tags: [
-        { label: 'Software Engineering', bg: 'bg-[#CCFBF1]', text: 'text-[#16B3A3]' },
-        { label: 'Remote', bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]' },
-        { label: 'Rp 22 - 35 Juta', bg: 'bg-slate-100', text: 'text-slate-700' },
-      ],
-      desc: 'Membangun aplikasi single-page application berkinerja tinggi menggunakan React, Tailwind CSS, dan standardisasi clean architecture.',
-      location: 'Remote',
-    },
-  ];
+  const handleResetFilters = useCallback(() => {
+    setSearchQuery('');
+    setSelectedLocation('');
+    setActiveCategoryPill('Semua');
+    setVisibleCount(INITIAL_VISIBLE_JOBS);
+  }, []);
 
-  const categoryPills = [
-    'Semua',
-    'AI & Software',
-    'Cloud & Infra',
-    'UI/UX Design',
-    'Operations & F&B',
-    'Telecommunication',
-  ];
+  // Memoize hasil filter agar tidak dihitung ulang saat state lain berubah
+  const filteredJobCards = useMemo(
+    () =>
+      filterJobs(HOME_JOB_CARDS, {
+        searchQuery: debouncedSearchQuery,
+        category: activeCategoryPill,
+        location: selectedLocation,
+      }),
+    [debouncedSearchQuery, activeCategoryPill, selectedLocation]
+  );
 
-  const matchesProvinceOrCity = (jobLocation = '', filterProvince = '') => {
-    if (!filterProvince) return true;
-    const loc = (jobLocation || '').toLowerCase();
-    const prov = filterProvince.toLowerCase();
+  const visibleJobCards = useMemo(
+    () => filteredJobCards.slice(0, visibleCount),
+    [filteredJobCards, visibleCount]
+  );
 
-    if (prov === 'remote') {
-      return loc.includes('remote') || loc.includes('jarak jauh') || loc.includes('wfa');
-    }
-
-    if (prov === 'hybrid') {
-      return loc.includes('hybrid');
-    }
-
-    const provinceMap = {
-      jakarta: ['jakarta', 'dki', 'scbd', 'senayan', 'thamrin', 'kuningan', 'sudirman'],
-      'jawa barat': ['jawa barat', 'jabar', 'bandung', 'bekasi', 'bogor', 'depok', 'cimahi', 'cikarang', 'karawang'],
-      'jawa tengah': ['jawa tengah', 'jateng', 'semarang', 'solo', 'surakarta', 'yogyakarta', 'jogja'],
-      'jawa timur': ['jawa timur', 'jatim', 'surabaya', 'malang', 'sidoarjo', 'gresik'],
-      'sulawesi selatan': ['sulawesi selatan', 'sulsel', 'makassar', 'gowa', 'maros'],
-      bali: ['bali', 'denpasar', 'badung', 'kuta', 'ubud'],
-    };
-
-    const keywords = provinceMap[prov] || [prov];
-    return keywords.some((kw) => loc.includes(kw));
-  };
-
-  const filteredJobCards = jobCards.filter((job) => {
-    if (activeCategoryPill !== 'Semua' && job.category !== activeCategoryPill) {
-      return false;
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      const matchText = job.title.toLowerCase().includes(q) || job.company.toLowerCase().includes(q);
-      if (!matchText) return false;
-    }
-    if (selectedLocation) {
-      if (!matchesProvinceOrCity(job.location, selectedLocation)) {
-        return false;
-      }
-    }
-    return true;
-  });
+  const hasMoreJobs = filteredJobCards.length > visibleCount;
 
   return (
     <div>
@@ -259,6 +249,7 @@ export default function Home() {
               <i className="fa-solid fa-location-dot text-slate-400 text-xs"></i>
               <select
                 name="lokasi"
+                aria-label="Filter berdasarkan provinsi"
                 value={selectedLocation}
                 onChange={(e) => setSelectedLocation(e.target.value)}
                 className="bg-transparent focus:outline-none cursor-pointer text-slate-700 text-xs sm:text-sm pr-2 w-full sm:w-auto"
@@ -339,17 +330,21 @@ export default function Home() {
             </div>
 
             <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0 text-xs">
-              {categoryPills.map((pill) => (
-                <span
+              {CATEGORY_PILLS.map((pill) => (
+                <button
+                  type="button"
                   key={pill}
-                  onClick={() => setActiveCategoryPill(pill)}
+                  onClick={() => {
+                    setActiveCategoryPill(pill);
+                    setVisibleCount(INITIAL_VISIBLE_JOBS);
+                  }}
                   className={`px-3.5 py-1.5 rounded-lg font-semibold shrink-0 cursor-pointer transition-colors ${activeCategoryPill === pill
                     ? 'bg-[#16B3A3] text-white shadow-sm'
                     : 'bg-white border border-slate-200 text-slate-600 hover:border-[#16B3A3] hover:text-[#16B3A3]'
                     }`}
                 >
                   {pill}
-                </span>
+                </button>
               ))}
             </div>
           </div>
@@ -377,11 +372,7 @@ export default function Home() {
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedLocation('');
-                  setActiveCategoryPill('Semua');
-                }}
+                onClick={handleResetFilters}
                 className="ml-auto text-xs font-bold text-rose-600 hover:underline flex items-center gap-1"
               >
                 <i className="fa-solid fa-arrow-rotate-left text-[10px]"></i> Reset Filter
@@ -400,92 +391,110 @@ export default function Home() {
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedLocation('');
-                  setActiveCategoryPill('Semua');
-                }}
+                onClick={handleResetFilters}
                 className="px-5 py-2.5 rounded-lg bg-[#16B3A3] text-white font-semibold text-xs hover:bg-[#109485] transition-all shadow-sm"
               >
                 Tampilkan Semua Lowongan
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredJobCards.map((job) => (
-                <article
-                  key={job.id}
-                  className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-[#16B3A3]/50 transition-all flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-start gap-3.5 mb-3">
-                      <img src={job.logo} alt={job.company} className="w-11 h-11 object-contain shrink-0" />
-                      <div>
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {visibleJobCards.map((job) => (
+                  <article
+                    key={job.id}
+                    className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-[#16B3A3]/50 transition-all flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start gap-3.5 mb-3">
+                        <img
+                          src={job.logo}
+                          alt={job.company}
+                          width="44"
+                          height="44"
+                          loading="lazy"
+                          decoding="async"
+                          className="w-11 h-11 object-contain shrink-0"
+                        />
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/jobs?detail=${job.id}`)}
+                            className="text-base font-bold text-[#00193F] leading-snug hover:text-[#16B3A3] text-left transition-colors cursor-pointer hover:underline block"
+                            title="Klik posisi untuk melihat detail lowongan"
+                          >
+                            {job.title}
+                          </button>
+                          <p className="text-xs text-slate-500 font-medium mt-0.5">
+                            {job.company}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 mb-3">
+                        {job.tags.map((t) => (
+                          <span
+                            key={`${job.id}-${t.label}`}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-medium ${t.bg} ${t.text}`}
+                          >
+                            {t.label}
+                          </span>
+                        ))}
+                      </div>
+
+                      <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed mb-4">
+                        {job.desc}
+                      </p>
+                    </div>
+
+                    <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+                      <span className="text-slate-500 flex items-center gap-1.5 truncate max-w-[150px] sm:max-w-none">
+                        <i className="fa-solid fa-location-dot text-slate-400"></i> {job.location}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => navigate(`/jobs?detail=${job.id}`)}
-                          className="text-base font-bold text-[#00193F] leading-snug hover:text-[#16B3A3] text-left transition-colors cursor-pointer hover:underline block"
-                          title="Klik posisi untuk melihat detail lowongan"
+                          onClick={() => handleSave(job)}
+                          className={`w-9 h-9 flex items-center justify-center rounded-lg transition-colors border ${savedJobIds.includes(job.id)
+                            ? 'text-amber-500 bg-amber-50 border-amber-200'
+                            : 'text-slate-400 hover:text-amber-500 hover:bg-slate-50 border-slate-200'
+                            }`}
+                          title={savedJobIds.includes(job.id) ? 'Tersimpan di Favorit' : 'Simpan ke Favorit'}
+                          aria-label={savedJobIds.includes(job.id) ? 'Tersimpan di Favorit' : 'Simpan ke Favorit'}
                         >
-                          {job.title}
+                          <i className={`fa-bookmark ${savedJobIds.includes(job.id) ? 'fa-solid text-amber-500' : 'fa-regular'} text-sm`}></i>
                         </button>
-                        <p className="text-xs text-slate-500 font-medium mt-0.5">
-                          {job.company}
-                        </p>
+                        {appliedJobs.some((a) => a.id === job.id) ? (
+                          <span className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-emerald-50 text-emerald-700 font-semibold text-xs border border-emerald-200">
+                            <i className="fa-solid fa-circle-check text-emerald-500 text-[11px]"></i> Dilamar
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleApply(job)}
+                            className="h-9 px-4 rounded-lg bg-[#16B3A3] hover:bg-[#109485] text-white font-medium text-xs transition-colors shadow-sm"
+                          >
+                            Lamar Lowongan
+                          </button>
+                        )}
                       </div>
                     </div>
+                  </article>
+                ))}
+              </div>
 
-                    <div className="flex flex-wrap gap-1.5 mb-3">
-                      {job.tags.map((t, idx) => (
-                        <span
-                          key={idx}
-                          className={`px-2.5 py-1 rounded-md text-[11px] font-medium ${t.bg} ${t.text}`}
-                        >
-                          {t.label}
-                        </span>
-                      ))}
-                    </div>
-
-                    <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed mb-4">
-                      {job.desc}
-                    </p>
-                  </div>
-
-                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span className="text-slate-500 flex items-center gap-1.5 truncate max-w-[150px] sm:max-w-none">
-                      <i className="fa-solid fa-location-dot text-slate-400"></i> {job.location}
-                    </span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleSave(job)}
-                        className={`w-9 h-9 flex items-center justify-center rounded-lg transition-colors border ${savedJobIds.includes(job.id)
-                          ? 'text-amber-500 bg-amber-50 border-amber-200'
-                          : 'text-slate-400 hover:text-amber-500 hover:bg-slate-50 border-slate-200'
-                          }`}
-                        title={savedJobIds.includes(job.id) ? 'Tersimpan di Favorit' : 'Simpan ke Favorit'}
-                        aria-label={savedJobIds.includes(job.id) ? 'Tersimpan di Favorit' : 'Simpan ke Favorit'}
-                      >
-                        <i className={`fa-bookmark ${savedJobIds.includes(job.id) ? 'fa-solid text-amber-500' : 'fa-regular'} text-sm`}></i>
-                      </button>
-                      {appliedJobs.some((a) => a.id === job.id) ? (
-                        <span className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-emerald-50 text-emerald-700 font-semibold text-xs border border-emerald-200">
-                          <i className="fa-solid fa-circle-check text-emerald-500 text-[11px]"></i> Dilamar
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleApply(job)}
-                          className="h-9 px-4 rounded-lg bg-[#16B3A3] hover:bg-[#109485] text-white font-medium text-xs transition-colors shadow-sm"
-                        >
-                          Lamar Lowongan
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
+              {hasMoreJobs && (
+                <div className="mt-8 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + INITIAL_VISIBLE_JOBS)}
+                    className="px-6 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#16B3A3] text-[#00193F] hover:text-[#16B3A3] font-semibold text-xs shadow-sm transition-colors"
+                  >
+                    Tampilkan Lebih Banyak ({filteredJobCards.length - visibleCount} tersisa)
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
 

@@ -1,100 +1,104 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { useDebounce } from '../hooks/useDebounce';
+
+const COMPANY_LIST = [
+  {
+    id: 1,
+    name: 'PT Google Indonesia',
+    dataName: 'Google Indonesia',
+    industryKey: 'Teknologi',
+    industryLabel: 'Teknologi & Software',
+    logo: '/assets/company-google.png',
+    rating: '4.9',
+    desc: 'Perusahaan teknologi multinasional terkemuka penyedia ekosistem mesin pencari, komputasi awan Google Cloud, dan infrastruktur komputasi awan global.',
+    location: 'SCBD, Jakarta Selatan',
+    openJobs: '12 Lowongan Terbuka',
+    since: 'Mitra sejak 2024',
+  },
+  {
+    id: 2,
+    name: 'PT Amazon Web Services',
+    dataName: 'Amazon Web Services',
+    industryKey: 'Cloud',
+    industryLabel: 'Cloud & Infra',
+    logo: '/assets/company-amazon.png',
+    rating: '4.8',
+    desc: 'Penyedia platform komputasi awan global terlengkap, infrastruktur server enterprise, dan pusat analitik data di kawasan Asia Pasifik.',
+    location: 'SCBD Senayan, Jakarta',
+    openJobs: '8 Lowongan Terbuka',
+    since: 'Mitra sejak 2024',
+  },
+  {
+    id: 3,
+    name: 'PT Adobe Systems',
+    dataName: 'Adobe Systems',
+    industryKey: 'Desain',
+    industryLabel: 'Desain & Kreatif',
+    logo: '/assets/company-adobe.png',
+    rating: '4.9',
+    desc: 'Pelopor perangkat lunak kreatif digital terkemuka dunia di bidang desain grafis, ilustrasi, UI/UX, video editing, dan publikasi media.',
+    location: 'BSD City, Tangerang',
+    openJobs: '6 Lowongan Terbuka',
+    since: 'Mitra sejak 2025',
+  },
+  {
+    id: 4,
+    name: 'PT Sari Burger Indonesia',
+    dataName: 'Burger King Sari Burger',
+    industryKey: 'F&B',
+    industryLabel: 'F&B / Kuliner',
+    logo: '/assets/company-burgerking.png',
+    rating: '4.7',
+    desc: 'Jaringan waralaba restoran cepat saji internasional dengan ratusan cabang di kota-kota besar Indonesia, berfokus pada manajemen F&B dan rantai pasok.',
+    location: 'Surabaya & Nasional',
+    openJobs: '15 Lowongan Terbuka',
+    since: 'Mitra sejak 2024',
+  },
+  {
+    id: 5,
+    name: 'PT Starlink Services',
+    dataName: 'SpaceX Starlink Services',
+    industryKey: 'Telekomunikasi',
+    industryLabel: 'Telekomunikasi & Satelit',
+    logo: '/assets/company-spacex.png',
+    rating: '4.9',
+    desc: 'Penyedia jaringan telekomunikasi internet satelit orbit rendah berkecepatan tinggi yang menjangkau seluruh pelosok kepulauan Indonesia.',
+    location: 'Jakarta Pusat',
+    openJobs: '5 Lowongan Terbuka',
+    since: 'Mitra sejak 2025',
+  },
+  {
+    id: 6,
+    name: 'PT Amazon Services',
+    dataName: 'Amazon Services Indonesia E-Commerce',
+    industryKey: 'Teknologi',
+    industryLabel: 'E-Commerce & Logistik',
+    logo: '/assets/company-amazon.png',
+    rating: '4.7',
+    desc: 'Pengembang platform ritel perdagangan daring, inovasi otomasi pergudangan pintar, dan manajemen solusi fulfillment pesanan regional.',
+    location: 'Jakarta Selatan',
+    openJobs: '10 Lowongan Terbuka',
+    since: 'Mitra sejak 2024',
+  },
+];
 
 export default function Companies() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIndustry, setSelectedIndustry] = useState('');
+  const debouncedSearchTerm = useDebounce(searchTerm, 250);
 
-  const companyList = [
-    {
-      id: 1,
-      name: 'PT Google Indonesia',
-      dataName: 'Google Indonesia',
-      industryKey: 'Teknologi',
-      industryLabel: 'Teknologi & Software',
-      logo: '/assets/company-google.png',
-      rating: '4.9',
-      desc: 'Perusahaan teknologi multinasional terkemuka penyedia ekosistem mesin pencari, komputasi awan Google Cloud, dan infrastruktur komputasi awan global.',
-      location: 'SCBD, Jakarta Selatan',
-      openJobs: '12 Lowongan Terbuka',
-      since: 'Mitra sejak 2024',
-    },
-    {
-      id: 2,
-      name: 'PT Amazon Web Services',
-      dataName: 'Amazon Web Services',
-      industryKey: 'Cloud',
-      industryLabel: 'Cloud & Infra',
-      logo: '/assets/company-amazon.png',
-      rating: '4.8',
-      desc: 'Penyedia platform komputasi awan global terlengkap, infrastruktur server enterprise, dan pusat analitik data di kawasan Asia Pasifik.',
-      location: 'SCBD Senayan, Jakarta',
-      openJobs: '8 Lowongan Terbuka',
-      since: 'Mitra sejak 2024',
-    },
-    {
-      id: 3,
-      name: 'PT Adobe Systems',
-      dataName: 'Adobe Systems',
-      industryKey: 'Desain',
-      industryLabel: 'Desain & Kreatif',
-      logo: '/assets/company-adobe.png',
-      rating: '4.9',
-      desc: 'Pelopor perangkat lunak kreatif digital terkemuka dunia di bidang desain grafis, ilustrasi, UI/UX, video editing, dan publikasi media.',
-      location: 'BSD City, Tangerang',
-      openJobs: '6 Lowongan Terbuka',
-      since: 'Mitra sejak 2025',
-    },
-    {
-      id: 4,
-      name: 'PT Sari Burger Indonesia',
-      dataName: 'Burger King Sari Burger',
-      industryKey: 'F&B',
-      industryLabel: 'F&B / Kuliner',
-      logo: '/assets/company-burgerking.png',
-      rating: '4.7',
-      desc: 'Jaringan waralaba restoran cepat saji internasional dengan ratusan cabang di kota-kota besar Indonesia, berfokus pada manajemen F&B dan rantai pasok.',
-      location: 'Surabaya & Nasional',
-      openJobs: '15 Lowongan Terbuka',
-      since: 'Mitra sejak 2024',
-    },
-    {
-      id: 5,
-      name: 'PT Starlink Services',
-      dataName: 'SpaceX Starlink Services',
-      industryKey: 'Telekomunikasi',
-      industryLabel: 'Telekomunikasi & Satelit',
-      logo: '/assets/company-spacex.png',
-      rating: '4.9',
-      desc: 'Penyedia jaringan telekomunikasi internet satelit orbit rendah berkecepatan tinggi yang menjangkau seluruh pelosok kepulauan Indonesia.',
-      location: 'Jakarta Pusat',
-      openJobs: '5 Lowongan Terbuka',
-      since: 'Mitra sejak 2025',
-    },
-    {
-      id: 6,
-      name: 'PT Amazon Services',
-      dataName: 'Amazon Services Indonesia E-Commerce',
-      industryKey: 'Teknologi',
-      industryLabel: 'E-Commerce & Logistik',
-      logo: '/assets/company-amazon.png',
-      rating: '4.7',
-      desc: 'Pengembang platform ritel perdagangan daring, inovasi otomasi pergudangan pintar, dan manajemen solusi fulfillment pesanan regional.',
-      location: 'Jakarta Selatan',
-      openJobs: '10 Lowongan Terbuka',
-      since: 'Mitra sejak 2024',
-    },
-  ];
-
-  const filteredCompanies = companyList.filter((comp) => {
-    const matchesSearch =
-      comp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      comp.dataName.toLowerCase().includes(searchTerm.toLowerCase());
-
-    const matchesIndustry = !selectedIndustry || comp.industryKey === selectedIndustry;
-
-    return matchesSearch && matchesIndustry;
-  });
+  const filteredCompanies = useMemo(() => {
+    const q = debouncedSearchTerm.trim().toLowerCase();
+    return COMPANY_LIST.filter((comp) => {
+      const matchesSearch =
+        !q ||
+        comp.name.toLowerCase().includes(q) ||
+        comp.dataName.toLowerCase().includes(q);
+      const matchesIndustry = !selectedIndustry || comp.industryKey === selectedIndustry;
+      return matchesSearch && matchesIndustry;
+    });
+  }, [debouncedSearchTerm, selectedIndustry]);
 
   return (
     <div>
@@ -123,6 +127,7 @@ export default function Companies() {
             <div className="flex items-center gap-2 px-3 py-2 sm:py-0 w-full sm:w-auto border-t sm:border-t-0 sm:border-l border-slate-200 text-slate-600 text-xs sm:text-sm">
               <i className="fa-solid fa-industry text-slate-400 text-xs"></i>
               <select
+                aria-label="Filter berdasarkan industri"
                 value={selectedIndustry}
                 onChange={(e) => setSelectedIndustry(e.target.value)}
                 className="bg-transparent focus:outline-none cursor-pointer text-slate-700 text-xs sm:text-sm pr-2 w-full sm:w-auto"
@@ -172,6 +177,10 @@ export default function Companies() {
                     <img
                       src={comp.logo}
                       alt={comp.name}
+                      width="48"
+                      height="48"
+                      loading="lazy"
+                      decoding="async"
                       className="w-12 h-12 object-contain p-1 rounded-xl bg-slate-50 border border-slate-100"
                     />
                     <div>

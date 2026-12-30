@@ -9,7 +9,15 @@ export default function Footer() {
 
           <div>
             <Link to="/" className="flex items-center gap-2.5 mb-3">
-              <img src="/assets/logo.png" alt="AYOKERJA! Logo" className="h-8 w-auto object-contain" />
+              <img
+                src="/assets/logo.png"
+                alt="AYOKERJA! Logo"
+                width="22"
+                height="32"
+                loading="lazy"
+                decoding="async"
+                className="h-8 w-auto object-contain"
+              />
               <span className="text-xl font-black text-white tracking-wide">AYOKERJA!</span>
             </Link>
             <p className="text-xs text-[#CBD5E1] leading-relaxed">
@@ -19,7 +27,7 @@ export default function Footer() {
           </div>
 
           <div>
-            <h4 className="text-white text-sm font-bold mb-3">Navigasi Utama</h4>
+            <h3 className="text-white text-sm font-bold mb-3">Navigasi Utama</h3>
             <ul className="space-y-2 text-xs">
               <li><Link to="/" className="text-[#CBD5E1] hover:text-[#5EEAD4] transition-colors">Beranda</Link></li>
               <li><Link to="/jobs" className="text-[#CBD5E1] hover:text-[#5EEAD4] transition-colors">Lowongan Kerja</Link></li>
@@ -28,7 +36,7 @@ export default function Footer() {
           </div>
 
           <div>
-            <h4 className="text-white text-sm font-bold mb-3">Untuk Perusahaan</h4>
+            <h3 className="text-white text-sm font-bold mb-3">Untuk Perusahaan</h3>
             <ul className="space-y-2 text-xs">
               <li><Link to="/login-perusahaan" className="text-[#CBD5E1] hover:text-[#5EEAD4] transition-colors">Pasang Lowongan</Link></li>
               <li><Link to="/login-perusahaan" className="text-[#CBD5E1] hover:text-[#5EEAD4] transition-colors">Pendaftaran Recruiter</Link></li>
@@ -36,7 +44,7 @@ export default function Footer() {
           </div>
 
           <div>
-            <h4 className="text-white text-sm font-bold mb-3">Kontak &amp; Bantuan</h4>
+            <h3 className="text-white text-sm font-bold mb-3">Kontak &amp; Bantuan</h3>
             <address className="not-italic text-xs text-[#CBD5E1] space-y-2 leading-relaxed">
               <p>Email: <a href="mailto:support@ayokerja.id" className="hover:text-[#5EEAD4] transition-colors">support@ayokerja.id</a></p>
               <p>Telepon: +6281234567891</p>
